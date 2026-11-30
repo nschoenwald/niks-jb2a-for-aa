@@ -2,6 +2,10 @@
 
 All notable changes to Nik's JB2A for Automated Animations are documented in this file.
 
+## [14.0.4] - 2026-11-30
+### Changed
+- **Foundry 14.371**: Verified with Foundry 14.371. Nothing else changes.
+
 ## [14.0.3] - 2026-11-17
 ### Fixed
 - **Fire Jet**: The Fire Jet range animation now lines up with the attacking token the way JB2A intends, instead of being offset like an arrow.

@@ -7,10 +7,10 @@
   "download": "https://github.com/nschoenwald/niks-jb2a-for-aa/releases/latest/download/module.zip",
   "bugs": "https://github.com/nschoenwald/niks-jb2a-for-aa/issues",
   "changelog": "https://github.com/nschoenwald/niks-jb2a-for-aa/blob/main/CHANGELOG.md",
-  "version": "14.0.3",
+  "version": "14.0.4",
   "compatibility": {
     "minimum": "14",
-    "verified": "14",
+    "verified": "14.371",
     "maximum": "14"
   },
   "authors": [
