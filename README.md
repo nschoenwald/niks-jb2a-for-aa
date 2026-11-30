@@ -1,5 +1,8 @@
 # Nik's JB2A for Automated Animations
 
+[![Latest Downloads](https://img.shields.io/github/downloads/nschoenwald/niks-jb2a-for-aa/latest/module.zip?label=latest%20downloads)](https://github.com/nschoenwald/niks-jb2a-for-aa/releases/latest)
+[![Total Downloads](https://img.shields.io/github/downloads/nschoenwald/niks-jb2a-for-aa/module.zip?label=total%20downloads)](https://github.com/nschoenwald/niks-jb2a-for-aa/releases)
+
 Automated Animations' animation menus only list JB2A animations up to JB2A version 0.5.4 (early 2023). Everything JB2A
 released since, thousands of animations, could only be used by typing its file path into the custom field.
 
