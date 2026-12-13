@@ -9,6 +9,14 @@ released since, thousands of animations, could only be used by typing its file p
 This module adds every JB2A animation that Automated Animations doesn't list yet to its menus. With JB2A Patreon 0.8.9
 that is about 6,600 animation files.
 
+## Installation
+
+This module isn't in Foundry's package browser. To install it, open **Add-on Modules** on Foundry's setup screen, click **Install Module**, paste this URL into **Manifest URL** and click **Install**:
+
+```
+https://github.com/nschoenwald/niks-jb2a-for-aa/releases/latest/download/module.json
+```
+
 ## How it works
 
 - Each time the world loads, the module reads the animation list of your installed JB2A module and adds what's missing
