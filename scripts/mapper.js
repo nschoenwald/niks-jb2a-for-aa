@@ -36,7 +36,7 @@ export const SECTIONS = ["range", "return", "melee", "static", "templatefx"];
 const isObject = (v) => !!v && typeof v === "object" && !Array.isArray(v);
 const toArray = (v) => (Array.isArray(v) ? v : [v]);
 const flatKey = (k) => String(k).toLowerCase().replace(/[_\s.]/g, "");
-const relPath = (file) => (file.includes(LIBRARY) ? file.slice(file.indexOf(LIBRARY) + LIBRARY.length) : file);
+const relPath = (file) => (file.includes(LIBRARY) ? file.slice(file.lastIndexOf(LIBRARY) + LIBRARY.length) : file);
 
 export function isColor(key) {
    return COLOR.test(flatKey(key));
@@ -62,12 +62,16 @@ export function collectFiles(node, out = new Set()) {
    return out;
 }
 
-/** Every leaf of the JB2A database with the keys leading to it and the inherited metadata. */
+/** Every leaf of the JB2A database with the keys leading to it and the inherited metadata. Leaves without files are left out. */
 export function* jb2aLeaves(db) {
+   function* leaf(value, keys, meta) {
+      const files = toArray(value).filter((file) => typeof file === "string" && file);
+      if (files.length) { yield { keys, files, ...meta }; }
+   }
    function* walk(node, keys, meta) {
-      if (typeof node === "string" || Array.isArray(node)) { yield { keys, files: toArray(node), ...meta }; return; }
+      if (typeof node === "string" || Array.isArray(node)) { yield* leaf(node, keys, meta); return; }
       if (!isObject(node)) { return; }
-      if (typeof node.file === "string" || Array.isArray(node.file)) { yield { keys, files: toArray(node.file), ...meta }; return; }
+      if (typeof node.file === "string" || Array.isArray(node.file)) { yield* leaf(node.file, keys, meta); return; }
       const next = { ...meta };
       if (node._template) { next.template = node._template; }
       if (node._markers) { next.markers = node._markers; }
@@ -81,18 +85,17 @@ export function* jb2aLeaves(db) {
    }
 }
 
-/** Section and type for a JB2A leaf, from its library folder, template and keys. */
+/** Section and type for a JB2A leaf, from its library folder, template and keys. Return versions are placed separately. */
 export function classify({ files, template, keys }) {
    const parts = relPath(files[0]).split("/");
    const [top, folder, sub] = parts;
    const hasDistance = DISTANCE.test(keys.at(-1));
-   const isReturn = keys.includes("return") || /_Return_/.test(files[0]);
    const isTemplateFolder = top === "Generic" && folder === "Template";
 
    if (hasDistance && !isTemplateFolder && (!template || RANGE_TEMPLATES.has(template))) {
       const type = folder === "Weapon_Attacks" ? "weapon"
          : top !== "Generic" || folder === "RangedSpell" ? "spell" : "generic";
-      return { section: isReturn ? "return" : "range", type: isReturn ? "weapon" : type };
+      return { section: "range", type };
    }
    if (template?.startsWith("melee")) {
       const type = folder === "Weapon_Attacks" ? "weapon" : folder === "Creature" ? "creature" : "generic";
@@ -176,35 +179,72 @@ function indexLocations(aaDb) {
    return index;
 }
 
+/** Give an AA variant JB2A's loop timing if AA has none and JB2A uses the same timing for all of its colors. */
+function addMarkers(variantNode, markersByFile) {
+   if (variantNode._markers) { return; }
+   const files = Object.entries(variantNode).filter(([color]) => !color.startsWith("_")).flatMap(([, value]) => toArray(value));
+   const [first, ...others] = files.map((file) => (typeof file === "string" ? markersByFile.get(relPath(file)) : undefined));
+   if (first && others.every((markers) => JSON.stringify(markers) === JSON.stringify(first))) { variantNode._markers = first; }
+}
+
 /**
- * Add every JB2A file that the AA database doesn't contain yet. Mutates `aaDb`.
- * A new color of a JB2A group that AA already has goes next to AA's other colors of that group. Everything else
- * is placed by its library folder (see classify() and splitKeys()). A return version goes into AA's return section
- * under exactly the names of its throw version, because AA looks it up that way (and only for range weapons).
+ * Add every JB2A animation that the AA database doesn't contain yet. Mutates `aaDb`. Can be called once per JB2A
+ * database: what an earlier call added counts as known.
+ *
+ * 1. Everything but return versions. A new color of a JB2A group that AA already has goes next to AA's other colors of
+ *    that group, everything else is placed by its library folder (see classify() and splitKeys()).
+ * 2. Distances that JB2A shares between animations: a file AA has elsewhere is still needed in a new range color.
+ * 3. Return versions go into AA's return section under exactly the names of their throw version, because AA looks them
+ *    up that way (and only for range weapons).
+ *
+ * An entry that can't be placed is reported in `failed` and doesn't stop the others.
  * @param {object} jb2aDb   JB2A's database (as built by its jb2a_sequencer.js)
  * @param {object} aaDb     AA's database (the object passed to the `aa.ready` hook)
- * @returns {{ added: object, skipped: number, besideAA: number, unplaced: number, labels: object, templates: Set<string> }}
+ * @returns {{ added: object, known: number, besideAA: number, noThrow: number, failed: {path: string, error: Error}[], labels: object }}
  */
 export function extendDatabase(jb2aDb, aaDb) {
-   const known = collectFiles(aaDb);
-   const added = Object.fromEntries(SECTIONS.map((s) => [s, 0]));
-   const labels = { menuTypes: {}, animations: {}, variants: {}, colors: {} };
-   const templates = new Set();
-   let skipped = 0;
-   let besideAA = 0;
-   let unplaced = 0;
+   const files = collectFiles(aaDb);
+   const result = {
+      added: Object.fromEntries(SECTIONS.map((section) => [section, 0])),
+      known: 0,
+      besideAA: 0,
+      noThrow: 0,
+      failed: [],
+      labels: { menuTypes: {}, animations: {}, variants: {}, colors: {} },
+   };
+   const { added, labels } = result;
 
    const child = (node, key) => (node[key] ??= {});
+   const isKnown = (leaf) => leaf.files.every((file) => files.has(relPath(file)));
+   const remember = (leaf) => leaf.files.forEach((file) => files.add(relPath(file)));
+   const leafKey = (keys) => keys.join("|");
+   const each = (leaves, fn) => {
+      for (const leaf of leaves) {
+         try { fn(leaf); }
+         catch (error) { result.failed.push({ path: leaf.keys.join("."), error }); }
+      }
+   };
+
    const all = [...jb2aLeaves(jb2aDb)].filter((leaf) => !SKIPPED_FOLDERS.includes(relPath(leaf.files[0]).split("/")[0]));
-   // Return versions last: they go where their throw version ended up.
-   const leaves = [...all.filter((l) => !isReturnLeaf(l)), ...all.filter(isReturnLeaf)];
+   const forward = all.filter((leaf) => !isReturnLeaf(leaf));
+   const returns = all.filter(isReturnLeaf);
+
    /** JB2A keys of a range leaf → where it is in AA's range section. */
    const rangePlaces = new Map();
+   /** JB2A keys of a range color (without distance) → the places where this call added distances of it. */
+   const rangeColors = new Map();
+   const addRangePlace = (leaf, place) => {
+      rangePlaces.set(leafKey(leaf.keys), place);
+      const key = leafKey(leaf.keys.slice(0, -1));
+      if (!rangeColors.has(key)) { rangeColors.set(key, new Map()); }
+      rangeColors.get(key).set([place.type, place.animation, place.variant, place.color].join("."), place);
+   };
+   const colorNodeOf = (section, { type, animation, variant, color }) => aaDb[section][type][animation][variant][color];
 
    // Where AA keeps the groups it knows.
    const locations = indexLocations(aaDb);
    const groupLocations = new Map();
-   for (const leaf of leaves) {
+   for (const leaf of all) {
       const locs = locations.get(relPath(leaf.files[0]));
       if (!locs) { continue; }
       const group = groupOf(leaf.keys);
@@ -213,61 +253,43 @@ export function extendDatabase(jb2aDb, aaDb) {
          groupLocations.get(group).set(`${section}.${type}.${animation}.${variant}`, { section, type, animation, variant });
       }
       const rangeLoc = locs.find((loc) => loc.section === "range" && loc.distance);
-      if (rangeLoc) { rangePlaces.set(leaf.keys.join("|"), rangeLoc); }
+      if (rangeLoc) { rangePlaces.set(leafKey(leaf.keys), rangeLoc); }
    }
+   const markersByFile = new Map(all.flatMap((leaf) => leaf.files.map((file) => [relPath(file), leaf.markers])));
+   /** AA variants that got new colors. */
+   const extendedVariants = new Set();
 
    /** Put the leaf into an existing AA place if the slot is free. Returns false if it isn't. */
-   const placeAt = (loc, color, distance, files) => {
+   const placeAt = (loc, color, distance, leafFiles) => {
       if (isRangeSection(loc.section) !== !!distance) { return false; }
       const variantNode = aaDb[loc.section]?.[loc.type]?.[loc.animation]?.[loc.variant];
       if (!isObject(variantNode)) { return false; }
-      if (distance) {
-         const slot = variantNode[color]?.[distance];
-         if (slot !== undefined && !sameFiles(slot, files)) { return false; }
-         child(variantNode, color)[distance] = [...files];
-      } else {
-         if (variantNode[color] !== undefined && !sameFiles(variantNode[color], files)) { return false; }
-         variantNode[color] = [...files];
+      const slot = distance ? variantNode[color]?.[distance] : variantNode[color];
+      if (slot !== undefined && !sameFiles(slot, leafFiles)) { return false; }
+      if (distance) { child(variantNode, color)[distance] = [...leafFiles]; }
+      else {
+         variantNode[color] = [...leafFiles];
+         extendedVariants.add(variantNode);
       }
       return true;
    };
 
-   for (const leaf of leaves) {
-      const rel = relPath(leaf.files[0]);
-      if (leaf.files.every((f) => known.has(relPath(f)))) { skipped++; continue; }
+   /** Next to AA's other colors of the same animation. Returns false if AA doesn't have any, or their slots are taken. */
+   const placeBesideAA = (leaf, k) => {
+      const distance = DISTANCE.test(leaf.keys.at(-1)) ? leaf.keys.at(-1) : null;
+      const locs = [...(groupLocations.get(groupOf(leaf.keys))?.values() ?? [])];
+      const placed = locs.filter((loc) => placeAt(loc, k.color, distance, leaf.files));
+      if (!placed.length) { return false; }
+      const rangeLocs = distance ? placed.filter((loc) => loc.section === "range") : [];
+      // The first place is the one a return version belongs to.
+      for (const loc of rangeLocs.reverse()) { addRangePlace(leaf, { ...loc, color: k.color, distance }); }
+      result.besideAA++;
+      added[placed[0].section]++;
+      return true;
+   };
 
-      if (isReturnLeaf(leaf)) {
-         // JB2A names a return version like its throw version, with "return" for "throw" (or added to the keys).
-         const throwPlace = rangePlaces.get(leaf.keys.map((key) => (key === "return" ? "throw" : key)).join("|"))
-            ?? rangePlaces.get(leaf.keys.filter((key) => key !== "return").join("|"));
-         if (throwPlace?.type !== "weapon") { unplaced++; continue; }
-         const colorNode = child(child(child(child(child(aaDb, "return"), "weapon"), throwPlace.animation), throwPlace.variant), throwPlace.color);
-         const slot = colorNode[throwPlace.distance];
-         // AA already has a return version for this throw: keep AA's.
-         if (slot !== undefined && !sameFiles(slot, leaf.files)) { unplaced++; continue; }
-         colorNode[throwPlace.distance] = [...leaf.files];
-         leaf.files.forEach((f) => known.add(relPath(f)));
-         added.return++;
-         continue;
-      }
-
-      const own = classify(leaf);
-      const k = splitKeys(leaf.keys, own.section);
-      const rawDistance = DISTANCE.test(leaf.keys.at(-1)) ? leaf.keys.at(-1) : null;
-
-      const besideLocs = [...(groupLocations.get(groupOf(leaf.keys))?.values() ?? [])];
-      const placed = besideLocs.filter((loc) => placeAt(loc, k.color, rawDistance, leaf.files));
-      if (placed.length) {
-         const rangeLoc = placed.find((loc) => loc.section === "range");
-         if (rangeLoc && rawDistance) { rangePlaces.set(leaf.keys.join("|"), { ...rangeLoc, color: k.color, distance: rawDistance }); }
-         besideAA++;
-         added[placed[0].section]++;
-         labels.colors[k.color] ??= humanize(k.colorRaw);
-         leaf.files.forEach((f) => known.add(relPath(f)));
-         continue;
-      }
-
-      const { section, type } = own;
+   /** In the section and type of the leaf's library folder, under its own names. */
+   const placeByFolder = (leaf, { section, type }, k) => {
       const isRange = !!k.distance;
       const typeNode = child(child(aaDb, section), type);
       // JB2A and AA sometimes differ only in plural ("energy_strands" / AA "energystrand"): use AA's animation.
@@ -287,25 +309,55 @@ export function extendDatabase(jb2aDb, aaDb) {
       const isNewVariant = !isObject(animNode[variant]);
       const variantNode = child(animNode, variant);
       if (isRange) {
-         if (section === "range") { rangePlaces.set(leaf.keys.join("|"), { type, animation, variant, color: k.color, distance: k.distance }); }
          const colorNode = child(variantNode, k.color);
          colorNode[k.distance] = [...leaf.files];
          // AA's range section defaults to "ranged". JB2A entries without a template use Sequencer's default one.
-         if (!colorNode._template) { colorNode._template = leaf.template ?? "default"; }
-         if (leaf.template) { templates.add(leaf.template); }
+         colorNode._template ??= leaf.template ?? "default";
+         addRangePlace(leaf, { type, animation, variant, color: k.color, distance: k.distance });
       } else {
          variantNode[k.color] = [...leaf.files];
       }
       // Only on variants created here: AA's own colors in an existing variant keep their timing.
       if (leaf.markers && isNewVariant) { variantNode._markers ??= leaf.markers; }
-      leaf.files.forEach((f) => known.add(relPath(f)));
       added[section]++;
 
       labels.menuTypes[type] ??= type === "sideImpact" ? "Side Impact"
-         : section === "static" && !Object.values(STATIC_TYPES).includes(type) ? humanize(rel.split("/")[1]) : humanize(type);
+         : section === "static" && !Object.values(STATIC_TYPES).includes(type) ? humanize(relPath(leaf.files[0]).split("/")[1]) : humanize(type);
       labels.animations[animation] ??= leaf.name ?? humanize(k.animationRaw);
       labels.variants[variant] ??= humanize(variant);
+   };
+
+   each(forward, (leaf) => {
+      if (isKnown(leaf)) { result.known++; return; }
+      const own = classify(leaf);
+      const k = splitKeys(leaf.keys, own.section);
+      if (!placeBesideAA(leaf, k)) { placeByFolder(leaf, own, k); }
       labels.colors[k.color] ??= humanize(k.colorRaw);
-   }
-   return { added, skipped, besideAA, unplaced, labels, templates };
+      remember(leaf);
+   });
+
+   each(forward, (leaf) => {
+      const distance = leaf.keys.at(-1);
+      for (const place of rangeColors.get(leafKey(leaf.keys.slice(0, -1)))?.values() ?? []) {
+         colorNodeOf("range", place)[distance] ??= [...leaf.files];
+      }
+   });
+
+   each(returns, (leaf) => {
+      if (isKnown(leaf)) { result.known++; return; }
+      // JB2A names a return version like its throw version, with "return" for "throw" (or added to the keys).
+      const place = rangePlaces.get(leafKey(leaf.keys.map((key) => (key === "return" ? "throw" : key))))
+         ?? rangePlaces.get(leafKey(leaf.keys.filter((key) => key !== "return")));
+      if (place?.type !== "weapon") { result.noThrow++; return; }
+      const colorNode = [place.type, place.animation, place.variant, place.color].reduce(child, child(aaDb, "return"));
+      const slot = colorNode[place.distance];
+      // AA already has a return version for this throw: keep AA's.
+      if (slot !== undefined && !sameFiles(slot, leaf.files)) { result.noThrow++; return; }
+      colorNode[place.distance] = [...leaf.files];
+      remember(leaf);
+      added.return++;
+   });
+
+   for (const variantNode of extendedVariants) { addMarkers(variantNode, markersByFile); }
+   return result;
 }

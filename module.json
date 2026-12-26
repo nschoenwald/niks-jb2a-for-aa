@@ -7,9 +7,9 @@
   "download": "https://github.com/nschoenwald/niks-jb2a-for-aa/releases/latest/download/module.zip",
   "bugs": "https://github.com/nschoenwald/niks-jb2a-for-aa/issues",
   "changelog": "https://github.com/nschoenwald/niks-jb2a-for-aa/blob/main/CHANGELOG.md",
-  "version": "14.0.4",
+  "version": "14.1.0",
   "compatibility": {
-    "minimum": "14",
+    "minimum": "14.371",
     "verified": "14.371",
     "maximum": "14"
   },
@@ -39,7 +39,7 @@
         "id": "autoanimations",
         "type": "module",
         "compatibility": {
-          "minimum": "8.0.7"
+          "minimum": "8.0.8"
         }
       },
       {

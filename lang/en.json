@@ -7,8 +7,36 @@
       }
     },
     "Notify": {
-      "OldAA": "Nik's JB2A for Automated Animations needs Automated Animations 8.0.7 or newer. No animations were added.",
-      "NoDatabase": "Nik's JB2A for Automated Animations couldn't read the JB2A database of your JB2A module. No animations were added."
+      "OldAA": "Nik's JB2A for Automated Animations needs Automated Animations 8.0.8 or newer. No animations were added.",
+      "NoDatabase": "Nik's JB2A for Automated Animations couldn't read the JB2A database of your JB2A module. No animations were added.",
+      "NoJB2A": "Nik's JB2A for Automated Animations found no active JB2A module. No animations were added."
+    },
+    "Broken": {
+      "MenuName": "Broken Animation Choices",
+      "MenuHint": "Lists items, effects and automatic recognition entries whose animation Automated Animations can't find anymore, for example after an update of JB2A. Changes nothing.",
+      "MenuLabel": "Check Animations",
+      "None": "All animation choices in this world exist.",
+      "Found": "Animation choices with a problem: {count}",
+      "Unnamed": "(no name)",
+      "InMenu": "in the automatic recognition menu {menu}",
+      "OnActor": "on {actor}",
+      "Part": {
+        "primary": "Primary animation",
+        "meleeSwitch": "Range switch",
+        "source": "Source animation",
+        "secondary": "Secondary animation",
+        "target": "Target animation",
+        "projectile": "Projectile",
+        "preExplosion": "Pre-explosion",
+        "explosion": "Explosion",
+        "start": "Start animation",
+        "between": "Between animation",
+        "end": "End animation"
+      },
+      "Reason": {
+        "missing": "not found, a default animation plays instead.",
+        "return": "Return Animation is on, but JB2A has no return version of this throw."
+      }
     }
   }
 }

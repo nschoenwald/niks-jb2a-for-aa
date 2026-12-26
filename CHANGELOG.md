@@ -2,6 +2,23 @@
 
 All notable changes to Nik's JB2A for Automated Animations are documented in this file.
 
+## [14.1.0] - 2026-12-26
+### Added
+- **Check for broken animation choices**: New button in the module settings (GM only). It lists items, effects and automatic recognition entries whose animation Automated Animations can't find anymore, for example after a JB2A update, and throws with Return Animation turned on that have no return version. It only lists them and changes nothing.
+
+### Changed
+- **Both JB2A modules**: With the Patreon and the free JB2A module both active, animations that only the free one has are now added too.
+- **Faster and safer loading**: The animations are now ready together with Automated Animations. A single faulty JB2A entry no longer keeps all others from being added.
+- **No JB2A module**: GMs now see a message if no JB2A module is active. Before, simply nothing happened.
+- **Minimum versions**: Now needs Foundry 14.371 and Automated Animations 8.0.8.
+
+### Fixed
+- **Short-range projectiles**: 13 colors of JB2A's "Ranged" spell projectiles (the "Instant" ones) were missing their shortest version and looked squeezed at close range.
+- **Rune Complete**: The Rune Complete magic signs of seven spell schools now loop cleanly when they are persistent, instead of fading out and in again. This includes the colors Automated Animations already had. Transmutation still loops as before.
+
+### Known issue
+- **Wrong colors**: Some colors can play another one with a similar name, such as Blue and Blue 02. The cause is in Sequencer. It is fixed in Nik's Sequencer 4.3.2.n9.1, but not yet in the official Sequencer.
+
 ## [14.0.4] - 2026-11-30
 ### Changed
 - **Foundry 14.371**: Verified with Foundry 14.371. Nothing else changes.

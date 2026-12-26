@@ -7,8 +7,36 @@
       }
     },
     "Notify": {
-      "OldAA": "Nik's JB2A for Automated Animations braucht Automated Animations 8.0.7 oder neuer. Es wurden keine Animationen hinzugefügt.",
-      "NoDatabase": "Nik's JB2A for Automated Animations konnte die JB2A-Datenbank deines JB2A-Moduls nicht lesen. Es wurden keine Animationen hinzugefügt."
+      "OldAA": "Nik's JB2A for Automated Animations braucht Automated Animations 8.0.8 oder neuer. Es wurden keine Animationen hinzugefügt.",
+      "NoDatabase": "Nik's JB2A for Automated Animations konnte die JB2A-Datenbank deines JB2A-Moduls nicht lesen. Es wurden keine Animationen hinzugefügt.",
+      "NoJB2A": "Nik's JB2A for Automated Animations hat kein aktives JB2A-Modul gefunden. Es wurden keine Animationen hinzugefügt."
+    },
+    "Broken": {
+      "MenuName": "Defekte Animationsauswahlen",
+      "MenuHint": "Listet Gegenstände, Effekte und Einträge der automatischen Erkennung auf, deren Animation Automated Animations nicht mehr findet, zum Beispiel nach einem JB2A-Update. Ändert nichts.",
+      "MenuLabel": "Animationen prüfen",
+      "None": "Alle Animationsauswahlen in dieser Welt sind vorhanden.",
+      "Found": "Animationsauswahlen mit einem Problem: {count}",
+      "Unnamed": "(ohne Namen)",
+      "InMenu": "im Menü {menu} der automatischen Erkennung",
+      "OnActor": "bei {actor}",
+      "Part": {
+        "primary": "Hauptanimation",
+        "meleeSwitch": "Wechsel zu Fernkampf",
+        "source": "Quellenanimation",
+        "secondary": "Sekundäranimation",
+        "target": "Zielanimation",
+        "projectile": "Projektil",
+        "preExplosion": "Vor der Explosion",
+        "explosion": "Explosion",
+        "start": "Startanimation",
+        "between": "Zwischenanimation",
+        "end": "Endanimation"
+      },
+      "Reason": {
+        "missing": "nicht gefunden, stattdessen wird eine Standardanimation abgespielt.",
+        "return": "Die Rückkehranimation ist an, aber JB2A hat keine Rückkehrversion dieses Wurfs."
+      }
     }
   }
 }
